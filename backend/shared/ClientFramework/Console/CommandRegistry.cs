@@ -8,11 +8,15 @@ namespace ProjectEclipse.ClientFramework.Console
     public class CommandRegistry
     {
         private readonly Dictionary<string, ICommand> _commands = new Dictionary<string, ICommand>(StringComparer.OrdinalIgnoreCase);
+        private readonly IServiceProvider? _serviceProvider;
 
         public IReadOnlyCollection<ICommand> Commands => _commands.Values;
 
-        public CommandRegistry()
+        public CommandRegistry() { }
+
+        public CommandRegistry(IServiceProvider serviceProvider)
         {
+            _serviceProvider = serviceProvider;
         }
 
         public void Register(ICommand cmd)
@@ -32,12 +36,28 @@ namespace ProjectEclipse.ClientFramework.Console
             {
                 try
                 {
-                    var inst = Activator.CreateInstance(t) as ICommand;
+                    ICommand? inst = null;
+                    if (_serviceProvider != null)
+                    {
+                        try
+                        {
+                            var srv = _serviceProvider.GetService(t);
+                            if (srv is ICommand cmd) inst = cmd;
+                        }
+                        catch { }
+                    }
+
+                    if (inst == null)
+                    {
+                        // try parameterless constructor fallback
+                        inst = Activator.CreateInstance(t) as ICommand;
+                    }
+
                     if (inst != null) Register(inst);
                 }
                 catch
                 {
-                    // ignore types we can't instantiate via parameterless constructor
+                    // ignore types we can't instantiate
                 }
             }
         }
@@ -74,13 +94,48 @@ namespace ProjectEclipse.ClientFramework.Console
 
         public IEnumerable<string> SuggestClosest(string input, int max = 5)
         {
-            // simple Levenshtein distance could be added; for now use startswith and contains, then alphabetical
+            // simple suggestion logic: startswith, contains, then fallback to closest by length similarity
             var suggestions = _commands.Keys
                 .Where(k => k.Contains(input, StringComparison.OrdinalIgnoreCase) || k.StartsWith(input, StringComparison.OrdinalIgnoreCase))
                 .Distinct()
                 .OrderBy(k => k)
-                .Take(max);
-            return suggestions;
+                .Take(max)
+                .ToList();
+
+            if (suggestions.Count > 0) return suggestions;
+
+            // fallback: order by Levenshtein distance (smallest first)
+            var ranked = _commands.Keys
+                .Select(k => new { Key = k, D = LevenshteinDistance(k, input) })
+                .OrderBy(x => x.D)
+                .ThenBy(x => x.Key)
+                .Take(max)
+                .Select(x => x.Key);
+            return ranked;
+        }
+
+        private static int LevenshteinDistance(string a, string b)
+        {
+            if (string.IsNullOrEmpty(a)) return b.Length;
+            if (string.IsNullOrEmpty(b)) return a.Length;
+
+            var costs = new int[b.Length + 1];
+            for (int j = 0; j <= b.Length; j++) costs[j] = j;
+            for (int i = 1; i <= a.Length; i++)
+            {
+                costs[0] = i;
+                int prev = i - 1;
+                for (int j = 1; j <= b.Length; j++)
+                {
+                    int current = costs[j];
+                    int add = prev + (a[i - 1] == b[j - 1] ? 0 : 1);
+                    int replace = prev + 1;
+                    int delete = current + 1;
+                    prev = current;
+                    costs[j] = Math.Min(Math.Min(add, replace), delete);
+                }
+            }
+            return costs[b.Length];
         }
     }
 }

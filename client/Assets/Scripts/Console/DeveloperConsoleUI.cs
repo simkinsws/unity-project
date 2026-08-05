@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -15,12 +14,20 @@ namespace ProjectEclipse.Client
         public InputField InputField;
         public Text OutputText;
 
+        // Tab completion popup not implemented visually; we simply complete to first suggestion.
+
         private bool _isOpen = false;
         private ProjectEclipse.ClientFramework.Console.CommandRegistry _registry = new ProjectEclipse.ClientFramework.Console.CommandRegistry();
         private ProjectEclipse.ClientFramework.Console.ConsoleEngine? _engine;
         private ProjectEclipse.ClientFramework.Console.ConsoleHistoryService? _historyService;
 
         private ProjectEclipse.ClientFramework.Console.IConsoleContext? _context;
+
+        private List<string> _historyList = new List<string>();
+        private int _historyIndex = -1;
+
+        private float _threeFingerTapDebounce = 0f;
+        private const float ThreeFingerTapCooldown = 0.5f;
 
         private void Awake()
         {
@@ -29,7 +36,7 @@ namespace ProjectEclipse.Client
 
             _engine = new ProjectEclipse.ClientFramework.Console.ConsoleEngine(_registry);
 
-            // Setup context (lightweight)
+            // Setup context (lightweight) - in a real game CompositionRoot would provide these instances
             _context = new SimpleConsoleContext
             {
                 PlayerProfileService = new ProjectEclipse.ClientFramework.Player.PlayerProfileService(new ProjectEclipse.ClientFramework.Player.LocalPlayerProfileRepository(new ProjectEclipse.ClientFramework.Save.LocalFileSaveService(Application.persistentDataPath))),
@@ -39,19 +46,75 @@ namespace ProjectEclipse.Client
             };
 
             _historyService = new ProjectEclipse.ClientFramework.Console.ConsoleHistoryService(_context.SaveService);
-            LoadHistoryToInput();
+            LoadHistoryToMemory();
 
             if (ConsolePanel != null) ConsolePanel.SetActive(false);
         }
 
         private void Update()
         {
+            // Desktop toggle
             if ((Input.GetKey(ModifierKey) || Input.GetKey(KeyCode.RightControl)) && Input.GetKeyDown(ToggleKey))
             {
                 Toggle();
             }
 
-            // Mobile three-finger tap handled elsewhere or via platform-specific input
+            // Mobile three-finger tap to toggle
+            HandleThreeFingerTap();
+
+            if (!_isOpen) return;
+
+            HandleHistoryNavigation();
+            HandleTabCompletion();
+        }
+
+        private void HandleThreeFingerTap()
+        {
+            if (Time.time < _threeFingerTapDebounce) return;
+            if (Input.touchCount == 3)
+            {
+                _threeFingerTapDebounce = Time.time + ThreeFingerTapCooldown;
+                Toggle();
+            }
+        }
+
+        private void HandleHistoryNavigation()
+        {
+            if (Input.GetKeyDown(KeyCode.UpArrow))
+            {
+                if (_historyList.Count == 0) return;
+                _historyIndex = Mathf.Clamp(_historyIndex + 1, 0, _historyList.Count - 1);
+                if (InputField != null) InputField.text = _historyList[_historyIndex];
+                InputField?.ActivateInputField();
+            }
+            if (Input.GetKeyDown(KeyCode.DownArrow))
+            {
+                if (_historyList.Count == 0) return;
+                _historyIndex = Mathf.Clamp(_historyIndex - 1, -1, _historyList.Count - 1);
+                if (_historyIndex == -1) InputField.text = string.Empty;
+                else InputField.text = _historyList[_historyIndex];
+                InputField?.ActivateInputField();
+            }
+        }
+
+        private void HandleTabCompletion()
+        {
+            if (Input.GetKeyDown(KeyCode.Tab))
+            {
+                if (InputField == null) return;
+                var current = InputField.text ?? string.Empty;
+                var parts = current.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                var prefix = parts.Length > 0 ? parts[0] : string.Empty;
+                var completions = _registry.GetCompletions(prefix);
+                var first = System.Linq.Enumerable.FirstOrDefault(completions);
+                if (!string.IsNullOrEmpty(first))
+                {
+                    // replace the first token with completion
+                    var rest = parts.Length > 1 ? string.Join(' ', parts[1..]) : string.Empty;
+                    InputField.text = string.IsNullOrEmpty(rest) ? first + " " : first + " " + rest;
+                    InputField.caretPosition = InputField.text.Length;
+                }
+            }
         }
 
         public void Toggle()
@@ -70,6 +133,9 @@ namespace ProjectEclipse.Client
             if (string.IsNullOrWhiteSpace(raw)) return;
             AppendOutput($"> {raw}");
             _historyService?.Add(raw);
+            _historyList.Insert(0, raw);
+            if (_historyList.Count > 100) _historyList.RemoveAt(_historyList.Count - 1);
+            _historyIndex = -1;
             InputField.text = string.Empty;
             InputField.ActivateInputField();
 
@@ -80,7 +146,14 @@ namespace ProjectEclipse.Client
             }
 
             var entry = await _engine.ExecuteAsync(raw, _context);
-            AppendOutput(entry.Message);
+            if (entry.Level == ProjectEclipse.ClientFramework.Console.ConsoleLogLevel.Success)
+            {
+                AppendOutput(entry.Message);
+            }
+            else
+            {
+                AppendOutput(entry.Message);
+            }
         }
 
         private void AppendOutput(string text)
@@ -89,9 +162,14 @@ namespace ProjectEclipse.Client
             OutputText.text += text + "\n";
         }
 
-        private void LoadHistoryToInput()
+        private void LoadHistoryToMemory()
         {
-            // not implemented: display history UI. We persist history via ConsoleHistoryService.
+            _historyList.Clear();
+            var h = _historyService?.GetHistory();
+            if (h != null)
+            {
+                foreach (var item in h) _historyList.Add(item);
+            }
         }
 
         private class SimpleConsoleContext : ProjectEclipse.ClientFramework.Console.IConsoleContext
