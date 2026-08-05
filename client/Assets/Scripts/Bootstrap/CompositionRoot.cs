@@ -1,93 +1,56 @@
-using System.Threading.Tasks;
+using System;
 using UnityEngine;
+using VContainer.Unity;
+using VContainer;
 
 namespace ProjectEclipse.Client
 {
-    public class CompositionRoot : MonoBehaviour
+    // Composition root: single lifetime scope that registers services into the DI container.
+    // This replaces earlier manual/fallback wiring and is the single point of truth for runtime services.
+    public class CompositionRoot : LifetimeScope
     {
-        private ProjectEclipse.ClientFramework.GameStateMachine _stateMachine = null!;
-        private ProjectEclipse.ClientFramework.EventBus _eventBus = null!;
-        private ProjectEclipse.ClientFramework.Configuration.IConfigurationProvider _configProvider = null!;
-        private ProjectEclipse.ClientFramework.ISaveService _saveService = null!;
-        private ProjectEclipse.ClientFramework.Audio.IAudioService _audioService = null!;
-        private ProjectEclipse.ClientFramework.Localization.ILocalizationService _localizationService = null!;
-        private ProjectEclipse.ClientFramework.ISceneService _sceneService = null!;
-
-        private async void Awake()
+        protected override void Configure(ContainerBuilder builder)
         {
-            DontDestroyOnLoad(gameObject);
+            // Save service
+            builder.RegisterInstance<ProjectEclipse.ClientFramework.Save.ISaveService>(new ProjectEclipse.ClientFramework.Save.LocalFileSaveService(Application.persistentDataPath));
 
-            // Basic service instances (replace with VContainer installers when VContainer is present)
-            _eventBus = new ProjectEclipse.ClientFramework.EventBus();
+            // Time
+            builder.RegisterInstance<ProjectEclipse.ClientFramework.Time.IClock>(new ProjectEclipse.ClientFramework.Time.SystemClock());
 
-            var configPath = System.IO.Path.Combine(Application.persistentDataPath, "config.json");
-            _configProvider = new ProjectEclipse.ClientFramework.Configuration.JsonConfigurationProvider(configPath);
+            // Player profile
+            builder.Register<ProjectEclipse.ClientFramework.Player.IPlayerProfileRepository, ProjectEclipse.ClientFramework.Player.LocalPlayerProfileRepository>();
+            builder.Register<ProjectEclipse.ClientFramework.Player.IPlayerProfileService, ProjectEclipse.ClientFramework.Player.PlayerProfileService>();
 
-            _saveService = new ProjectEclipse.ClientFramework.Save.LocalFileSaveService(Application.persistentDataPath);
-            _audioService = new ProjectEclipse.ClientFramework.Audio.JsonAudioService();
-            _localizationService = new ProjectEclipse.ClientFramework.Localization.InMemoryLocalizationService();
+            // Preferences
+            builder.Register<ProjectEclipse.ClientFramework.Preferences.IPreferencesRepository, ProjectEclipse.ClientFramework.Preferences.LocalPreferencesRepository>();
+            builder.Register<ProjectEclipse.ClientFramework.Preferences.PreferencesService, ProjectEclipse.ClientFramework.Preferences.PreferencesService>();
 
-            // Scene service adapter attaches to this GameObject
-            var adapter = gameObject.AddComponent<SceneManagerAdapter>();
-            _sceneService = adapter;
+            // Session
+            builder.Register<ProjectEclipse.ClientFramework.Session.ISessionRepository, ProjectEclipse.ClientFramework.Session.LocalSessionRepository>();
+            builder.Register<ProjectEclipse.ClientFramework.Session.ISessionManager, ProjectEclipse.ClientFramework.Session.SessionManager>();
 
-            VContainerInstaller.TryInstallServices(gameObject);
+            // Configuration
+            builder.Register<ProjectEclipse.ClientFramework.Configuration.IConfigurationRepository, ProjectEclipse.ClientFramework.Configuration.LocalConfigurationRepository>();
+            builder.Register<ProjectEclipse.ClientFramework.Configuration.RuntimeConfigurationService, ProjectEclipse.ClientFramework.Configuration.RuntimeConfigurationService>();
 
-            _stateMachine = new ProjectEclipse.ClientFramework.GameStateMachine();
-            _stateMachine.OnStateChanged += OnStateChanged;
+            // Console
+            builder.Register<ProjectEclipse.ClientFramework.Console.CommandRegistry, ProjectEclipse.ClientFramework.Console.CommandRegistry>();
+            builder.Register<ProjectEclipse.ClientFramework.Console.ConsoleEngine, ProjectEclipse.ClientFramework.Console.ConsoleEngine>();
 
-            // Start bootstrap sequence
-            await StartBootstrapAsync();
-        }
+            // Device info
+            builder.Register<ProjectEclipse.ClientFramework.Device.IDeviceInfoService, ProjectEclipse.ClientFramework.Device.DeviceInfoService>();
 
-        private async Task StartBootstrapAsync()
-        {
-            // Boot -> Loading
-            await _stateMachine.TransitionToAsync(ProjectEclipse.ClientFramework.GameState.Loading);
+            // Feature flags
+            builder.Register<ProjectEclipse.ClientFramework.FeatureFlags.IFeatureFlagRepository, ProjectEclipse.ClientFramework.FeatureFlags.LocalFeatureFlagRepository>();
+            builder.Register<ProjectEclipse.ClientFramework.FeatureFlags.FeatureFlagService, ProjectEclipse.ClientFramework.FeatureFlags.FeatureFlagService>();
 
-            // Load configuration (already created provider), simulate Addressables init
-            await InitializeAddressablesAsync();
+            // Analytics
+            builder.Register<ProjectEclipse.ClientFramework.Analytics.IAnalyticsService, ProjectEclipse.ClientFramework.Analytics.LocalAnalyticsService>();
 
-            // Initialize Save System
-            // (LocalFileSaveService already created)
+            // Version manager
+            builder.Register<ProjectEclipse.ClientFramework.Version.IVersionService, ProjectEclipse.ClientFramework.Version.VersionService>();
 
-            // Initialize Networking (placeholder)
-            await Task.Delay(50);
-
-            // Initialize Audio
-            _audioService.SetMusicVolume(_audioService.GetMusicVolume());
-
-            // Initialize Localization
-            _localizationService.SetLocale(_localizationService.CurrentLocale);
-
-            // Initialize Game State
-            await _stateMachine.TransitionToAsync(ProjectEclipse.ClientFramework.GameState.MainMenu);
-
-            // Load Main Menu scene
-            try
-            {
-                await _sceneService.LoadSceneAsync("MainMenu");
-            }
-            catch (System.Exception ex)
-            {
-                Debug.LogError("Failed to load MainMenu scene: " + ex.Message);
-            }
-        }
-
-        private async Task InitializeAddressablesAsync()
-        {
-            // Placeholder for Addressables initialization. In a real Unity runtime, initialize Addressables here.
-            await Task.Delay(50);
-        }
-
-        private void OnStateChanged(ProjectEclipse.ClientFramework.GameState from, ProjectEclipse.ClientFramework.GameState to)
-        {
-            Debug.Log($"GameState: {from} -> {to}");
-        }
-
-        private void OnDestroy()
-        {
-            if (_stateMachine != null) _stateMachine.OnStateChanged -= OnStateChanged;
+            // Register other services as needed
         }
     }
 }
