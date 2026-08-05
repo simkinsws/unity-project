@@ -1,38 +1,19 @@
 using System;
-using System.Text.Json;
 
 namespace ProjectEclipse.ClientFramework.Player
 {
     public class PlayerProfileService : IPlayerProfileService
     {
-        private const string SaveKey = "player_profile.json";
-        private readonly Save.ISaveService _saveService;
+        private readonly IPlayerProfileRepository _repository;
 
-        public PlayerProfileService(Save.ISaveService saveService)
+        public PlayerProfileService(IPlayerProfileRepository repository)
         {
-            _saveService = saveService ?? throw new ArgumentNullException(nameof(saveService));
+            _repository = repository ?? throw new ArgumentNullException(nameof(repository));
         }
 
-        public PlayerProfile? Load()
-        {
-            var data = _saveService.Load(SaveKey);
-            if (data == null || data.Length == 0) return null;
-            try
-            {
-                return JsonSerializer.Deserialize<PlayerProfile>(System.Text.Encoding.UTF8.GetString(data));
-            }
-            catch
-            {
-                return null;
-            }
-        }
+        public PlayerProfile? Load() => _repository.Load();
 
-        public void Save(PlayerProfile profile)
-        {
-            var json = JsonSerializer.Serialize(profile);
-            var bytes = System.Text.Encoding.UTF8.GetBytes(json);
-            _saveService.Save(SaveKey, bytes);
-        }
+        public void Save(PlayerProfile profile) => _repository.Save(profile);
 
         public PlayerProfile CreateGuest(string displayName, string deviceId, string clientVersion)
         {
