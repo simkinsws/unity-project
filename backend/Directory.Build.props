@@ -1,0 +1,20 @@
+<Project>
+
+  <!--
+    Common build settings shared by every project under backend/.
+    Per-project .csproj files still declare TargetFramework / Nullable /
+    TreatWarningsAsErrors explicitly for clarity, but these defaults ensure a
+    consistent, warning-free build.
+  -->
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <!-- NuGet security-audit warnings would otherwise become errors under
+         TreatWarningsAsErrors and break restore for transient advisories that
+         are outside our control. Disabled for a reproducible build. -->
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+
+</Project>

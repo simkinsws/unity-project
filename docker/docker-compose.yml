@@ -1,0 +1,360 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: eclipse-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-eclipse}
+      POSTGRES_USER: ${POSTGRES_USER:-eclipse}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-eclipse_dev}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks:
+      - eclipse-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-eclipse}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+  redis:
+    image: redis:7-alpine
+    container_name: eclipse-redis
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    networks:
+      - eclipse-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+  gateway:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.Gateway
+    container_name: eclipse-gateway
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__DefaultConnection: "Host=postgres;Database=eclipse_gateway;Username=${POSTGRES_USER:-eclipse};Password=${POSTGRES_PASSWORD:-eclipse_dev}"
+      Redis__ConnectionString: "redis:6379"
+      Jwt__Issuer: "${JWT__ISSUER:-ProjectEclipse}"
+      Jwt__Audience: "${JWT__AUDIENCE:-ProjectEclipse}"
+      Jwt__SecretKey: "${JWT__SECRETKEY:-dev-only-insecure-secret-change-me}"
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - eclipse-network
+  authservice:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.AuthService
+    container_name: eclipse-authservice
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__DefaultConnection: "Host=postgres;Database=eclipse_authservice;Username=${POSTGRES_USER:-eclipse};Password=${POSTGRES_PASSWORD:-eclipse_dev}"
+      Redis__ConnectionString: "redis:6379"
+      Jwt__Issuer: "${JWT__ISSUER:-ProjectEclipse}"
+      Jwt__Audience: "${JWT__AUDIENCE:-ProjectEclipse}"
+      Jwt__SecretKey: "${JWT__SECRETKEY:-dev-only-insecure-secret-change-me}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - eclipse-network
+  playerservice:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.PlayerService
+    container_name: eclipse-playerservice
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__DefaultConnection: "Host=postgres;Database=eclipse_playerservice;Username=${POSTGRES_USER:-eclipse};Password=${POSTGRES_PASSWORD:-eclipse_dev}"
+      Redis__ConnectionString: "redis:6379"
+      Jwt__Issuer: "${JWT__ISSUER:-ProjectEclipse}"
+      Jwt__Audience: "${JWT__AUDIENCE:-ProjectEclipse}"
+      Jwt__SecretKey: "${JWT__SECRETKEY:-dev-only-insecure-secret-change-me}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - eclipse-network
+  worldservice:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.WorldService
+    container_name: eclipse-worldservice
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__DefaultConnection: "Host=postgres;Database=eclipse_worldservice;Username=${POSTGRES_USER:-eclipse};Password=${POSTGRES_PASSWORD:-eclipse_dev}"
+      Redis__ConnectionString: "redis:6379"
+      Jwt__Issuer: "${JWT__ISSUER:-ProjectEclipse}"
+      Jwt__Audience: "${JWT__AUDIENCE:-ProjectEclipse}"
+      Jwt__SecretKey: "${JWT__SECRETKEY:-dev-only-insecure-secret-change-me}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - eclipse-network
+  allianceservice:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.AllianceService
+    container_name: eclipse-allianceservice
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__DefaultConnection: "Host=postgres;Database=eclipse_allianceservice;Username=${POSTGRES_USER:-eclipse};Password=${POSTGRES_PASSWORD:-eclipse_dev}"
+      Redis__ConnectionString: "redis:6379"
+      Jwt__Issuer: "${JWT__ISSUER:-ProjectEclipse}"
+      Jwt__Audience: "${JWT__AUDIENCE:-ProjectEclipse}"
+      Jwt__SecretKey: "${JWT__SECRETKEY:-dev-only-insecure-secret-change-me}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - eclipse-network
+  commanderservice:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.CommanderService
+    container_name: eclipse-commanderservice
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__DefaultConnection: "Host=postgres;Database=eclipse_commanderservice;Username=${POSTGRES_USER:-eclipse};Password=${POSTGRES_PASSWORD:-eclipse_dev}"
+      Redis__ConnectionString: "redis:6379"
+      Jwt__Issuer: "${JWT__ISSUER:-ProjectEclipse}"
+      Jwt__Audience: "${JWT__AUDIENCE:-ProjectEclipse}"
+      Jwt__SecretKey: "${JWT__SECRETKEY:-dev-only-insecure-secret-change-me}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - eclipse-network
+  buildingservice:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.BuildingService
+    container_name: eclipse-buildingservice
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__DefaultConnection: "Host=postgres;Database=eclipse_buildingservice;Username=${POSTGRES_USER:-eclipse};Password=${POSTGRES_PASSWORD:-eclipse_dev}"
+      Redis__ConnectionString: "redis:6379"
+      Jwt__Issuer: "${JWT__ISSUER:-ProjectEclipse}"
+      Jwt__Audience: "${JWT__AUDIENCE:-ProjectEclipse}"
+      Jwt__SecretKey: "${JWT__SECRETKEY:-dev-only-insecure-secret-change-me}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - eclipse-network
+  combatservice:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.CombatService
+    container_name: eclipse-combatservice
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__DefaultConnection: "Host=postgres;Database=eclipse_combatservice;Username=${POSTGRES_USER:-eclipse};Password=${POSTGRES_PASSWORD:-eclipse_dev}"
+      Redis__ConnectionString: "redis:6379"
+      Jwt__Issuer: "${JWT__ISSUER:-ProjectEclipse}"
+      Jwt__Audience: "${JWT__AUDIENCE:-ProjectEclipse}"
+      Jwt__SecretKey: "${JWT__SECRETKEY:-dev-only-insecure-secret-change-me}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - eclipse-network
+  economyservice:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.EconomyService
+    container_name: eclipse-economyservice
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__DefaultConnection: "Host=postgres;Database=eclipse_economyservice;Username=${POSTGRES_USER:-eclipse};Password=${POSTGRES_PASSWORD:-eclipse_dev}"
+      Redis__ConnectionString: "redis:6379"
+      Jwt__Issuer: "${JWT__ISSUER:-ProjectEclipse}"
+      Jwt__Audience: "${JWT__AUDIENCE:-ProjectEclipse}"
+      Jwt__SecretKey: "${JWT__SECRETKEY:-dev-only-insecure-secret-change-me}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - eclipse-network
+  inventoryservice:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.InventoryService
+    container_name: eclipse-inventoryservice
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__DefaultConnection: "Host=postgres;Database=eclipse_inventoryservice;Username=${POSTGRES_USER:-eclipse};Password=${POSTGRES_PASSWORD:-eclipse_dev}"
+      Redis__ConnectionString: "redis:6379"
+      Jwt__Issuer: "${JWT__ISSUER:-ProjectEclipse}"
+      Jwt__Audience: "${JWT__AUDIENCE:-ProjectEclipse}"
+      Jwt__SecretKey: "${JWT__SECRETKEY:-dev-only-insecure-secret-change-me}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - eclipse-network
+  researchservice:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.ResearchService
+    container_name: eclipse-researchservice
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__DefaultConnection: "Host=postgres;Database=eclipse_researchservice;Username=${POSTGRES_USER:-eclipse};Password=${POSTGRES_PASSWORD:-eclipse_dev}"
+      Redis__ConnectionString: "redis:6379"
+      Jwt__Issuer: "${JWT__ISSUER:-ProjectEclipse}"
+      Jwt__Audience: "${JWT__AUDIENCE:-ProjectEclipse}"
+      Jwt__SecretKey: "${JWT__SECRETKEY:-dev-only-insecure-secret-change-me}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - eclipse-network
+  chatservice:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.ChatService
+    container_name: eclipse-chatservice
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__DefaultConnection: "Host=postgres;Database=eclipse_chatservice;Username=${POSTGRES_USER:-eclipse};Password=${POSTGRES_PASSWORD:-eclipse_dev}"
+      Redis__ConnectionString: "redis:6379"
+      Jwt__Issuer: "${JWT__ISSUER:-ProjectEclipse}"
+      Jwt__Audience: "${JWT__AUDIENCE:-ProjectEclipse}"
+      Jwt__SecretKey: "${JWT__SECRETKEY:-dev-only-insecure-secret-change-me}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - eclipse-network
+  mailservice:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.MailService
+    container_name: eclipse-mailservice
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__DefaultConnection: "Host=postgres;Database=eclipse_mailservice;Username=${POSTGRES_USER:-eclipse};Password=${POSTGRES_PASSWORD:-eclipse_dev}"
+      Redis__ConnectionString: "redis:6379"
+      Jwt__Issuer: "${JWT__ISSUER:-ProjectEclipse}"
+      Jwt__Audience: "${JWT__AUDIENCE:-ProjectEclipse}"
+      Jwt__SecretKey: "${JWT__SECRETKEY:-dev-only-insecure-secret-change-me}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - eclipse-network
+  notificationservice:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.NotificationService
+    container_name: eclipse-notificationservice
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__DefaultConnection: "Host=postgres;Database=eclipse_notificationservice;Username=${POSTGRES_USER:-eclipse};Password=${POSTGRES_PASSWORD:-eclipse_dev}"
+      Redis__ConnectionString: "redis:6379"
+      Jwt__Issuer: "${JWT__ISSUER:-ProjectEclipse}"
+      Jwt__Audience: "${JWT__AUDIENCE:-ProjectEclipse}"
+      Jwt__SecretKey: "${JWT__SECRETKEY:-dev-only-insecure-secret-change-me}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - eclipse-network
+  liveopsservice:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.LiveOpsService
+    container_name: eclipse-liveopsservice
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__DefaultConnection: "Host=postgres;Database=eclipse_liveopsservice;Username=${POSTGRES_USER:-eclipse};Password=${POSTGRES_PASSWORD:-eclipse_dev}"
+      Redis__ConnectionString: "redis:6379"
+      Jwt__Issuer: "${JWT__ISSUER:-ProjectEclipse}"
+      Jwt__Audience: "${JWT__AUDIENCE:-ProjectEclipse}"
+      Jwt__SecretKey: "${JWT__SECRETKEY:-dev-only-insecure-secret-change-me}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - eclipse-network
+  telemetryservice:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.TelemetryService
+    container_name: eclipse-telemetryservice
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__DefaultConnection: "Host=postgres;Database=eclipse_telemetryservice;Username=${POSTGRES_USER:-eclipse};Password=${POSTGRES_PASSWORD:-eclipse_dev}"
+      Redis__ConnectionString: "redis:6379"
+      Jwt__Issuer: "${JWT__ISSUER:-ProjectEclipse}"
+      Jwt__Audience: "${JWT__AUDIENCE:-ProjectEclipse}"
+      Jwt__SecretKey: "${JWT__SECRETKEY:-dev-only-insecure-secret-change-me}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - eclipse-network
+
+networks:
+  eclipse-network:
+    driver: bridge
+
+volumes:
+  postgres-data:

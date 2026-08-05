@@ -1,0 +1,40 @@
+name: Web Tools CI
+
+on:
+  push:
+    branches: [ main, develop, sprint-* ]
+    paths: [ 'tools/**' ]
+  pull_request:
+    branches: [ main, develop ]
+    paths: [ 'tools/**' ]
+
+jobs:
+  build-admin-portal:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tools/AdminPortal
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: tools/AdminPortal/package-lock.json
+      - run: npm ci
+      - run: npm run build
+
+  build-liveops-portal:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tools/LiveOpsPortal
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: tools/LiveOpsPortal/package-lock.json
+      - run: npm ci
+      - run: npm run build

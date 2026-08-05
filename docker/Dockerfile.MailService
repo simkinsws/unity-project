@@ -1,0 +1,18 @@
+# Multi-stage build for ProjectEclipse.MailService.
+# Build context must be the repository root so the whole backend/ tree
+# (shared projects, Directory.Build.props, Directory.Packages.props) is available.
+FROM mcr.microsoft.com/dotnet/sdk:9.0 AS build
+WORKDIR /src
+
+# Copy the entire backend solution to satisfy project + central-package references.
+COPY backend/ ./backend/
+
+RUN dotnet restore backend/src/MailService/ProjectEclipse.MailService.csproj
+RUN dotnet publish backend/src/MailService/ProjectEclipse.MailService.csproj -c Release -o /app/publish /p:UseAppHost=false
+
+FROM mcr.microsoft.com/dotnet/aspnet:9.0 AS runtime
+WORKDIR /app
+ENV ASPNETCORE_HTTP_PORTS=8080
+EXPOSE 8080
+COPY --from=build /app/publish .
+ENTRYPOINT ["dotnet", "ProjectEclipse.MailService.dll"]
