@@ -1,51 +1,56 @@
-using Microsoft.Extensions.Diagnostics.HealthChecks;
-using Microsoft.OpenApi.Models;
-using ProjectEclipse.Infrastructure.Logging;
-using ProjectEclipse.Infrastructure.Telemetry;
-using Serilog;
-
-const string ServiceName = "Gateway";
-
-var builder = WebApplication.CreateBuilder(args);
-
-// Structured logging (Serilog).
-Log.Logger = SerilogConfiguration.CreateLogger(builder.Configuration, ServiceName);
-builder.Host.UseSerilog();
-
-builder.Services.AddControllers();
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen(options =>
-{
-    options.SwaggerDoc("v1", new OpenApiInfo { Title = ServiceName, Version = "v1" });
-});
-
-// Distributed tracing + metrics.
-builder.Services.AddEclipseTelemetry(ServiceName);
-
-// Permissive CORS for local development only.
-builder.Services.AddCors(options =>
-{
-    options.AddPolicy("AllowAll", policy =>
-        policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod());
-});
-
-// YARP reverse proxy, routes loaded from configuration.
-builder.Services.AddReverseProxy()
-    .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"));
-
-builder.Services.AddHealthChecks()
-    .AddCheck("self", () => HealthCheckResult.Healthy());
-
-var app = builder.Build();
-
-app.UseSwagger();
-app.UseSwaggerUI();
-app.UseCors("AllowAll");
-app.MapControllers();
-app.MapReverseProxy();
-app.MapHealthChecks("/health");
-
-app.Run();
-
-/// <summary>Exposed for integration testing via WebApplicationFactory.</summary>
-public partial class Program { }
+diff --git a/backend/src/Gateway/Program.cs b/backend/src/Gateway/Program.cs
+index 0000000..0000000 100644
+--- a/backend/src/Gateway/Program.cs
++++ b/backend/src/Gateway/Program.cs
+@@
+ using Microsoft.Extensions.Diagnostics.HealthChecks;
+ using Microsoft.OpenApi.Models;
+ using ProjectEclipse.Infrastructure.Logging;
+ using ProjectEclipse.Infrastructure.Telemetry;
+ using Serilog;
++using ProjectEclipse.Infrastructure.Middleware;
++using Microsoft.AspNetCore.Diagnostics.HealthChecks;
++using System.Text.Json;
++using System.Linq;
+@@
+ var builder = WebApplication.CreateBuilder(args);
+@@
+ builder.Services.AddHealthChecks()
+     .AddCheck("self", () => HealthCheckResult.Healthy());
++
++// API versioning
++builder.Services.AddApiVersioning(options =>
++{
++    options.AssumeDefaultVersionWhenUnspecified = true;
++    options.ReportApiVersions = true;
++});
+@@
+ var app = builder.Build();
+ 
+ app.UseSwagger();
+ app.UseSwaggerUI();
+ app.UseCors("AllowAll");
++// Correlation id must be very early in the pipeline.
++app.UseMiddleware<CorrelationIdMiddleware>();
++// Global exception handler
++app.UseMiddleware<ExceptionHandlingMiddleware>();
+ app.MapControllers();
+ app.MapReverseProxy();
+-app.MapHealthChecks("/health");
++app.MapHealthChecks("/health", new HealthCheckOptions
++{
++    ResponseWriter = async (context, report) =>
++    {
++        context.Response.ContentType = "application/json";
++        var result = new
++        {
++            status = report.Status.ToString(),
++            total = report.Entries.Count,
++            checks = report.Entries.Select(e => new { key = e.Key, status = e.Value.Status.ToString(), description = e.Value.Description }),
++            correlationId = context.Response.Headers["X-Correlation-ID"].FirstOrDefault()
++        };
++        await context.Response.WriteAsync(JsonSerializer.Serialize(result));
++    }
++});
+ 
+ app.Run();
