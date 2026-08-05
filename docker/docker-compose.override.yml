@@ -1,0 +1,9 @@
+# Local development overrides. Loaded automatically by `docker compose` in
+# addition to docker-compose.yml. Keep developer-specific tweaks here.
+services:
+  gateway:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+  authservice:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development

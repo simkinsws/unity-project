@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../shared/Core/ProjectEclipse.Core.csproj" />
+    <ProjectReference Include="../../shared/Contracts/ProjectEclipse.Contracts.csproj" />
+    <ProjectReference Include="../../shared/Domain/ProjectEclipse.Domain.csproj" />
+    <ProjectReference Include="../../shared/Infrastructure/ProjectEclipse.Infrastructure.csproj" />
+    <ProjectReference Include="../../shared/Persistence/ProjectEclipse.Persistence.csproj" />
+    <ProjectReference Include="../../shared/Events/ProjectEclipse.Events.csproj" />
+    <ProjectReference Include="../../shared/Utilities/ProjectEclipse.Utilities.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+    <PackageReference Include="Swashbuckle.AspNetCore" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Serilog.AspNetCore" />
+    <PackageReference Include="AspNetCore.HealthChecks.NpgSql" />
+    <PackageReference Include="AspNetCore.HealthChecks.Redis" />
+  </ItemGroup>
+
+</Project>

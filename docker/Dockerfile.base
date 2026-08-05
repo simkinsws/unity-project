@@ -1,0 +1,9 @@
+# Shared base stages for Project Eclipse ASP.NET Core services.
+# Individual per-service Dockerfiles replicate these stages so that each image
+# can be built independently with the repository root as the build context.
+FROM mcr.microsoft.com/dotnet/aspnet:9.0 AS base
+WORKDIR /app
+EXPOSE 8080
+
+FROM mcr.microsoft.com/dotnet/sdk:9.0 AS build
+WORKDIR /src
