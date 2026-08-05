@@ -1,5 +1,4 @@
-using System;
-using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -14,16 +13,14 @@ namespace ProjectEclipse.Client
         public InputField InputField;
         public Text OutputText;
 
-        // Tab completion popup not implemented visually; we simply complete to first suggestion.
-
         private bool _isOpen = false;
-        private ProjectEclipse.ClientFramework.Console.CommandRegistry _registry = new ProjectEclipse.ClientFramework.Console.CommandRegistry();
-        private ProjectEclipse.ClientFramework.Console.ConsoleEngine? _engine;
-        private ProjectEclipse.ClientFramework.Console.ConsoleHistoryService? _historyService;
+        private ProjectEclipse.ClientFramework.Console.CommandRegistry _registry;
+        private ProjectEclipse.ClientFramework.Console.ConsoleEngine _engine;
+        private ProjectEclipse.ClientFramework.Console.ConsoleHistoryService _historyService;
 
-        private ProjectEclipse.ClientFramework.Console.IConsoleContext? _context;
+        private ProjectEclipse.ClientFramework.Console.IConsoleContext _context;
 
-        private List<string> _historyList = new List<string>();
+        private System.Collections.Generic.List<string> _historyList = new System.Collections.Generic.List<string>();
         private int _historyIndex = -1;
 
         private float _threeFingerTapDebounce = 0f;
@@ -31,18 +28,30 @@ namespace ProjectEclipse.Client
 
         private void Awake()
         {
-            // Setup registry and discovery
-            _registry.RegisterAllFromAppDomain();
+            // Resolve CommandRegistry from the DI container (no fallback)
+            _registry = ProjectEclipse.Client.AppContainer.Resolve<ProjectEclipse.ClientFramework.Console.CommandRegistry>();
+            if (_registry == null)
+            {
+                Debug.LogError("CommandRegistry not available from DI container. Developer Console disabled.");
+                this.enabled = false;
+                return;
+            }
 
-            _engine = new ProjectEclipse.ClientFramework.Console.ConsoleEngine(_registry);
+            _engine = ProjectEclipse.Client.AppContainer.Resolve<ProjectEclipse.ClientFramework.Console.ConsoleEngine>();
+            if (_engine == null)
+            {
+                Debug.LogError("ConsoleEngine not available from DI container. Developer Console disabled.");
+                this.enabled = false;
+                return;
+            }
 
-            // Setup context (lightweight) - in a real game CompositionRoot would provide these instances
+            // Setup context (resolve services from DI)
             _context = new SimpleConsoleContext
             {
-                PlayerProfileService = new ProjectEclipse.ClientFramework.Player.PlayerProfileService(new ProjectEclipse.ClientFramework.Player.LocalPlayerProfileRepository(new ProjectEclipse.ClientFramework.Save.LocalFileSaveService(Application.persistentDataPath))),
-                RuntimeConfiguration = null,
-                SessionManager = ProjectEclipse.ClientFramework.Session.SessionManagerLocator.Current,
-                SaveService = new ProjectEclipse.ClientFramework.Save.LocalFileSaveService(Application.persistentDataPath)
+                PlayerProfileService = ProjectEclipse.Client.AppContainer.Resolve<ProjectEclipse.ClientFramework.Player.IPlayerProfileService>(),
+                RuntimeConfiguration = ProjectEclipse.Client.AppContainer.Resolve<ProjectEclipse.ClientFramework.Configuration.RuntimeConfigurationService>(),
+                SessionManager = ProjectEclipse.Client.AppContainer.Resolve<ProjectEclipse.ClientFramework.Session.ISessionManager>(),
+                SaveService = ProjectEclipse.Client.AppContainer.Resolve<ProjectEclipse.ClientFramework.Save.ISaveService>()
             };
 
             _historyService = new ProjectEclipse.ClientFramework.Console.ConsoleHistoryService(_context.SaveService);
@@ -103,13 +112,12 @@ namespace ProjectEclipse.Client
             {
                 if (InputField == null) return;
                 var current = InputField.text ?? string.Empty;
-                var parts = current.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                var parts = current.Split(' ', System.StringSplitOptions.RemoveEmptyEntries);
                 var prefix = parts.Length > 0 ? parts[0] : string.Empty;
                 var completions = _registry.GetCompletions(prefix);
                 var first = System.Linq.Enumerable.FirstOrDefault(completions);
                 if (!string.IsNullOrEmpty(first))
                 {
-                    // replace the first token with completion
                     var rest = parts.Length > 1 ? string.Join(' ', parts[1..]) : string.Empty;
                     InputField.text = string.IsNullOrEmpty(rest) ? first + " " : first + " " + rest;
                     InputField.caretPosition = InputField.text.Length;
@@ -139,21 +147,8 @@ namespace ProjectEclipse.Client
             InputField.text = string.Empty;
             InputField.ActivateInputField();
 
-            if (_engine == null || _context == null)
-            {
-                AppendOutput("Console not initialized.");
-                return;
-            }
-
-            var entry = await _engine.ExecuteAsync(raw, _context);
-            if (entry.Level == ProjectEclipse.ClientFramework.Console.ConsoleLogLevel.Success)
-            {
-                AppendOutput(entry.Message);
-            }
-            else
-            {
-                AppendOutput(entry.Message);
-            }
+            var entry = await _engine.ExecuteAsync(raw, _context).ConfigureAwait(false);
+            AppendOutput(entry.Message);
         }
 
         private void AppendOutput(string text)
