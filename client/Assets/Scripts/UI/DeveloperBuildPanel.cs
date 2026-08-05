@@ -1,6 +1,6 @@
-using System;
 using UnityEngine;
 using UnityEngine.UI;
+using VContainer;
 
 namespace ProjectEclipse.Client.UI
 {
@@ -16,6 +16,18 @@ namespace ProjectEclipse.Client.UI
         public Button OpenConsoleButton;
         public Button ToggleDebugOverlayButton;
         public Button CopyDiagnosticsButton;
+
+        [Inject]
+        ProjectEclipse.ClientFramework.Version.IVersionService _versionService = null!;
+
+        [Inject]
+        ProjectEclipse.ClientFramework.Configuration.RuntimeConfigurationService _runtimeConfig = null!;
+
+        [Inject]
+        ProjectEclipse.ClientFramework.FeatureFlags.IFeatureFlagRepository _flagRepo = null!;
+
+        [Inject]
+        ProjectEclipse.ClientFramework.Device.IDeviceInfoService _deviceInfo = null!;
 
         private void Awake()
         {
@@ -36,46 +48,31 @@ namespace ProjectEclipse.Client.UI
             // Only show in Editor, Development builds, or when explicitly enabled via RuntimeConfiguration (QA)
             if (Application.isEditor) return true;
             if (Debug.isDebugBuild) return true;
-            var rc = ProjectEclipse.Client.AppContainer.Resolve<ProjectEclipse.ClientFramework.Configuration.RuntimeConfigurationService>();
-            if (rc != null)
-            {
-                var env = rc.GetString("environment");
-                if (!string.IsNullOrEmpty(env) && env.Equals("QA", StringComparison.OrdinalIgnoreCase)) return true;
-            }
+            var env = _runtimeConfig?.GetString("environment");
+            if (!string.IsNullOrEmpty(env) && env.Equals("QA", System.StringComparison.OrdinalIgnoreCase)) return true;
             return false;
         }
 
         public void Refresh()
         {
-            var vm = ProjectEclipse.Client.AppContainer.Resolve<ProjectEclipse.ClientFramework.Version.IVersionService>();
-            var version = vm?.GetVersion() ?? "unknown";
-            var build = vm?.GetBuildNumber() ?? "0";
-            VersionText.text = $"Version: {version} (Build {build})";
+            var version = _versionService?.GetVersion() ?? "unknown";
+            var build = _versionService?.GetBuildNumber() ?? "0";
+            if (VersionText != null) VersionText.text = $"Version: {version} (Build {build})";
 
-            GitCommitText.text = $"Commit: {ProjectEclipse.Client.GitInfo.GetShortCommit()}";
-            UnityVersionText.text = $"Unity: {Application.unityVersion}";
-            PlatformText.text = $"Platform: {Application.platform}";
+            if (GitCommitText != null) GitCommitText.text = $"Commit: {ProjectEclipse.Client.GitInfo.GetShortCommit()}";
+            if (UnityVersionText != null) UnityVersionText.text = $"Unity: {Application.unityVersion}";
+            if (PlatformText != null) PlatformText.text = $"Platform: {Application.platform}";
 
             var env = "Production";
-            var rc = ProjectEclipse.Client.AppContainer.Resolve<ProjectEclipse.ClientFramework.Configuration.RuntimeConfigurationService>();
-            if (rc != null)
-            {
-                var envVal = rc.GetString("environment");
-                if (!string.IsNullOrEmpty(envVal)) env = envVal;
-            }
-            EnvironmentText.text = $"Environment: {env}";
+            var envVal = _runtimeConfig?.GetString("environment");
+            if (!string.IsNullOrEmpty(envVal)) env = envVal;
+            if (EnvironmentText != null) EnvironmentText.text = $"Environment: {env}";
 
             // Active feature flags
-            var ffSvc = ProjectEclipse.Client.AppContainer.Resolve<ProjectEclipse.ClientFramework.FeatureFlags.FeatureFlagService>();
-            if (ffSvc != null)
+            if (FeatureFlagsText != null && _flagRepo != null)
             {
-                // We don't have a list API; read repository directly
-                var repo = ProjectEclipse.Client.AppContainer.Resolve<ProjectEclipse.ClientFramework.FeatureFlags.IFeatureFlagRepository>();
-                if (repo != null)
-                {
-                    var flags = repo.LoadAll();
-                    FeatureFlagsText.text = string.Join(", ", System.Linq.Enumerable.Select(flags, f => $"{f.Name}={f.Enabled}"));
-                }
+                var flags = _flagRepo.LoadAll();
+                FeatureFlagsText.text = string.Join(", ", System.Linq.Enumerable.Select(flags, f => $"{f.Name}={f.Enabled}"));
             }
         }
 
@@ -94,13 +91,13 @@ namespace ProjectEclipse.Client.UI
         private void CopyDiagnostics()
         {
             var sb = new System.Text.StringBuilder();
-            sb.AppendLine(VersionText.text);
-            sb.AppendLine(GitCommitText.text);
-            sb.AppendLine(UnityVersionText.text);
-            sb.AppendLine(PlatformText.text);
-            sb.AppendLine(EnvironmentText.text);
+            if (VersionText != null) sb.AppendLine(VersionText.text);
+            if (GitCommitText != null) sb.AppendLine(GitCommitText.text);
+            if (UnityVersionText != null) sb.AppendLine(UnityVersionText.text);
+            if (PlatformText != null) sb.AppendLine(PlatformText.text);
+            if (EnvironmentText != null) sb.AppendLine(EnvironmentText.text);
             sb.AppendLine("-- Device Info --");
-            var device = ProjectEclipse.Client.AppContainer.Resolve<ProjectEclipse.ClientFramework.Device.IDeviceInfoService>()?.GetDeviceInfo();
+            var device = _deviceInfo?.GetDeviceInfo();
             if (device != null)
             {
                 sb.AppendLine($"OS: {device.OperatingSystem}");

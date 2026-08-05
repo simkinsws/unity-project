@@ -1,9 +1,10 @@
-using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
+using VContainer;
 
 namespace ProjectEclipse.Client.UI
 {
+    [RequireComponent(typeof(Canvas))]
     public class MainMenuController : MonoBehaviour
     {
         public Text VersionLabel;
@@ -12,12 +13,17 @@ namespace ProjectEclipse.Client.UI
         public Button ExitButton;
         public GameObject DeveloperPanelRoot; // assign in scene prefab
 
+        [Inject]
+        ProjectEclipse.ClientFramework.Version.IVersionService _versionService = null!;
+
+        [Inject]
+        ProjectEclipse.ClientFramework.Scene.ISceneService _sceneService = null!;
+
         private void Awake()
         {
             if (VersionLabel != null)
             {
-                var vm = ProjectEclipse.Client.AppContainer.Resolve<ProjectEclipse.ClientFramework.Version.IVersionService>();
-                var ver = vm?.GetVersion() ?? "unknown";
+                var ver = _versionService?.GetVersion() ?? "unknown";
                 VersionLabel.text = $"Version: {ver}";
             }
 
@@ -34,10 +40,9 @@ namespace ProjectEclipse.Client.UI
 
         private void OnStart()
         {
-            var sceneSvc = ProjectEclipse.Client.AppContainer.Resolve<ProjectEclipse.ClientFramework.Scene.ISceneService>();
-            if (sceneSvc != null)
+            if (_sceneService != null)
             {
-                sceneSvc.LoadSceneAsync("GameScene");
+                _sceneService.LoadSceneAsync("GameScene");
             }
             else
             {

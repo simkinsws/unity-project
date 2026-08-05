@@ -1,4 +1,5 @@
 using UnityEngine;
+using VContainer;
 
 namespace ProjectEclipse.Client
 {
@@ -6,6 +7,18 @@ namespace ProjectEclipse.Client
     {
         private bool _visible = false;
         private float _deltaTime = 0.0f;
+
+        [Inject]
+        ProjectEclipse.ClientFramework.Device.IDeviceInfoService _deviceInfoService = null!;
+
+        [Inject]
+        ProjectEclipse.ClientFramework.Version.IVersionService _versionService = null!;
+
+        [Inject]
+        ProjectEclipse.ClientFramework.Player.IPlayerProfileService _playerService = null!;
+
+        [Inject]
+        ProjectEclipse.ClientFramework.Scene.ISceneService _sceneService = null!;
 
         public void Toggle()
         {
@@ -32,11 +45,10 @@ namespace ProjectEclipse.Client
             float msec = _deltaTime * 1000.0f;
             float fps = 1.0f / _deltaTime;
 
-            var device = ProjectEclipse.Client.AppContainer.Resolve<ProjectEclipse.ClientFramework.Device.IDeviceInfoService>()?.GetDeviceInfo();
-            var ver = ProjectEclipse.Client.AppContainer.Resolve<ProjectEclipse.ClientFramework.Version.IVersionService>()?.GetVersion() ?? "unknown";
-            var player = ProjectEclipse.Client.AppContainer.Resolve<ProjectEclipse.ClientFramework.Player.IPlayerProfileService>()?.Load();
-            var sceneSvc = ProjectEclipse.Client.AppContainer.Resolve<ProjectEclipse.ClientFramework.Scene.ISceneService>();
-            var sceneName = sceneSvc != null ? "(scene)" : "unknown";
+            var device = _deviceInfoService?.GetDeviceInfo();
+            var ver = _versionService?.GetVersion() ?? "unknown";
+            var player = _playerService?.Load();
+            var sceneName = _sceneService != null ? _sceneService.GetActiveSceneName() : "unknown";
 
             string text = string.Format("{0:0.0} ms ({1:0.} fps)\nVersion: {2}\nPlayerId: {3}\nScene: {4}\nDevice: {5} {6}x{7} @{8}Hz\nMemoryMB: {9}",
                 msec, fps, ver, player?.PlayerId.ToString() ?? "(none)", sceneName,

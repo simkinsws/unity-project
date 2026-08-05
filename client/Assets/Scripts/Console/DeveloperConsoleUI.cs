@@ -1,6 +1,7 @@
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
+using VContainer;
 
 namespace ProjectEclipse.Client
 {
@@ -14,11 +15,11 @@ namespace ProjectEclipse.Client
         public Text OutputText;
 
         private bool _isOpen = false;
-        private ProjectEclipse.ClientFramework.Console.CommandRegistry _registry;
-        private ProjectEclipse.ClientFramework.Console.ConsoleEngine _engine;
-        private ProjectEclipse.ClientFramework.Console.ConsoleHistoryService _historyService;
+        private ProjectEclipse.ClientFramework.Console.CommandRegistry _registry = null!;
+        private ProjectEclipse.ClientFramework.Console.ConsoleEngine _engine = null!;
+        private ProjectEclipse.ClientFramework.Console.ConsoleHistoryService _historyService = null!;
 
-        private ProjectEclipse.ClientFramework.Console.IConsoleContext _context;
+        private ProjectEclipse.ClientFramework.Console.IConsoleContext _context = null!;
 
         private System.Collections.Generic.List<string> _historyList = new System.Collections.Generic.List<string>();
         private int _historyIndex = -1;
@@ -26,35 +27,30 @@ namespace ProjectEclipse.Client
         private float _threeFingerTapDebounce = 0f;
         private const float ThreeFingerTapCooldown = 0.5f;
 
-        private void Awake()
+        [Inject]
+        public void Construct(ProjectEclipse.ClientFramework.Console.CommandRegistry registry, ProjectEclipse.ClientFramework.Console.ConsoleEngine engine, ProjectEclipse.ClientFramework.Save.ISaveService saveService, ProjectEclipse.ClientFramework.Player.IPlayerProfileService playerService, ProjectEclipse.ClientFramework.Configuration.RuntimeConfigurationService runtimeConfig, ProjectEclipse.ClientFramework.Session.ISessionManager sessionManager)
         {
-            // Resolve CommandRegistry from the DI container (no fallback)
-            _registry = ProjectEclipse.Client.AppContainer.Resolve<ProjectEclipse.ClientFramework.Console.CommandRegistry>();
-            if (_registry == null)
-            {
-                Debug.LogError("CommandRegistry not available from DI container. Developer Console disabled.");
-                this.enabled = false;
-                return;
-            }
-
-            _engine = ProjectEclipse.Client.AppContainer.Resolve<ProjectEclipse.ClientFramework.Console.ConsoleEngine>();
-            if (_engine == null)
-            {
-                Debug.LogError("ConsoleEngine not available from DI container. Developer Console disabled.");
-                this.enabled = false;
-                return;
-            }
-
-            // Setup context (resolve services from DI)
+            _registry = registry;
+            _engine = engine;
+            _historyService = new ProjectEclipse.ClientFramework.Console.ConsoleHistoryService(saveService);
             _context = new SimpleConsoleContext
             {
-                PlayerProfileService = ProjectEclipse.Client.AppContainer.Resolve<ProjectEclipse.ClientFramework.Player.IPlayerProfileService>(),
-                RuntimeConfiguration = ProjectEclipse.Client.AppContainer.Resolve<ProjectEclipse.ClientFramework.Configuration.RuntimeConfigurationService>(),
-                SessionManager = ProjectEclipse.Client.AppContainer.Resolve<ProjectEclipse.ClientFramework.Session.ISessionManager>(),
-                SaveService = ProjectEclipse.Client.AppContainer.Resolve<ProjectEclipse.ClientFramework.Save.ISaveService>()
+                PlayerProfileService = playerService,
+                RuntimeConfiguration = runtimeConfig,
+                SessionManager = sessionManager,
+                SaveService = saveService
             };
+        }
 
-            _historyService = new ProjectEclipse.ClientFramework.Console.ConsoleHistoryService(_context.SaveService);
+        private void Awake()
+        {
+            if (_registry == null || _engine == null)
+            {
+                Debug.LogError("DeveloperConsoleUI requires DI-resolved CommandRegistry and ConsoleEngine. Ensure CompositionRoot registers them.");
+                this.enabled = false;
+                return;
+            }
+
             LoadHistoryToMemory();
 
             if (ConsolePanel != null) ConsolePanel.SetActive(false);
