@@ -3,10 +3,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 
-namespace VContainer
+namespace ProjectEclipse.VContainerShim
 {
     // Very small container for project-local DI. Intended as a temporary shim that
-    // mimics a subset of VContainer/VContainer.Unity used by this repository.
+    // mimics a subset of VContainer/VContainer.Unity used by this project.
     public sealed class ContainerBuilder
     {
         private readonly List<Action<Container>> _registrations = new List<Action<Container>>();
@@ -30,7 +30,7 @@ namespace VContainer
         }
     }
 
-    public sealed class Container : IDisposable, IObjectResolver
+    public sealed class Container : IDisposable
     {
         private readonly Dictionary<Type, object?> _instances = new Dictionary<Type, object?>();
         private readonly Dictionary<Type, Type> _typeMap = new Dictionary<Type, Type>();
@@ -122,11 +122,5 @@ namespace VContainer
             _instances.Clear();
             _typeMap.Clear();
         }
-    }
-
-    public interface IObjectResolver
-    {
-        object? Resolve(Type t);
-        T? Resolve<T>() where T : class;
     }
 }

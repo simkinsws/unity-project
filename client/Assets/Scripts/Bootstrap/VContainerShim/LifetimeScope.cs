@@ -1,21 +1,18 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Reflection;
 using UnityEngine;
 
-namespace VContainer.Unity
+namespace ProjectEclipse.VContainerShim.Unity
 {
     // Minimal in-repo shim of VContainer LifetimeScope to provide DI wiring until the
     // official VContainer package is adopted. Replace this shim with the official package
     // by updating Packages/manifest.json and removing this directory.
     public abstract class LifetimeScope : MonoBehaviour
     {
-        private VContainer.Container? _container;
+        private ProjectEclipse.VContainerShim.Container? _container;
 
         protected virtual void Awake()
         {
-            var builder = new VContainer.ContainerBuilder();
+            var builder = new ProjectEclipse.VContainerShim.ContainerBuilder();
             try
             {
                 Configure(builder);
@@ -30,7 +27,7 @@ namespace VContainer.Unity
             ProjectEclipse.Client.AppContainer.SetResolver(_container);
         }
 
-        protected virtual void Configure(VContainer.ContainerBuilder builder)
+        protected virtual void Configure(ProjectEclipse.VContainerShim.ContainerBuilder builder)
         {
             // override in subclasses
         }

@@ -1,4 +1,4 @@
-using System;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -10,6 +10,7 @@ namespace ProjectEclipse.Client.UI
         public Button StartButton;
         public Button SettingsButton;
         public Button ExitButton;
+        public GameObject DeveloperPanelRoot; // assign in scene prefab
 
         private void Awake()
         {
@@ -23,11 +24,16 @@ namespace ProjectEclipse.Client.UI
             StartButton?.onClick.AddListener(OnStart);
             SettingsButton?.onClick.AddListener(OnSettings);
             ExitButton?.onClick.AddListener(OnExit);
+
+            if (DeveloperPanelRoot != null)
+            {
+                var panel = DeveloperPanelRoot.GetComponent<ProjectEclipse.Client.UI.DeveloperBuildPanel>();
+                if (panel != null) panel.Refresh();
+            }
         }
 
         private void OnStart()
         {
-            // Load main game scene - placeholder: uses SceneService if available
             var sceneSvc = ProjectEclipse.Client.AppContainer.Resolve<ProjectEclipse.ClientFramework.Scene.ISceneService>();
             if (sceneSvc != null)
             {
