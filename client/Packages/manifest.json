@@ -1,6 +1,10 @@
 {
   "dependencies": {
     "com.unity.modules.ui": "1.0.0",
+    "com.unity.render-pipelines.universal": "16.0.0",
+    "com.unity.addressables": "1.24.8",
+    "com.unity.inputsystem": "1.8.4",
+    "com.unity.textmeshpro": "3.4.4",
     "com.cysharp.vcontainer": "1.6.0"
   }
 }

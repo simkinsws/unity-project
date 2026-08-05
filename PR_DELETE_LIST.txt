@@ -1,6 +1,0 @@
-# Files / directories to delete (VContainer shim)
-
-client/Assets/Scripts/Bootstrap/VContainerShim/
-client/Assets/Scripts/Bootstrap/VContainerShim/
-
-# Run: git rm -r <paths> && git commit -m "chore: remove VContainer shim"
